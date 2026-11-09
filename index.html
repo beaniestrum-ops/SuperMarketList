@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>רשימת קניות</title>
+  <meta name="theme-color" content="#4A2C17">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="קניות">
+  <meta property="og:title" content="רשימת קניות">
+  <meta property="og:description" content="רשימת קניות משותפת, מסודרת לפי סוגי מוצרים">
+  <meta property="og:image" content="https://grocery-list-64067.web.app/icons/icon-512.png">
+  <script>
+    // The manifest installs the real list, so the preview must not offer it.
+    if (!location.pathname.startsWith('/preview')) {
+      const manifest = document.createElement('link');
+      manifest.rel = 'manifest';
+      manifest.href = 'manifest.webmanifest';
+      document.head.append(manifest);
+    }
+  </script>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="welcome" class="welcome" hidden>
+    <div class="welcome-card">
+      <button class="chip-btn lang-btn welcome-lang" type="button"></button>
+      <div class="welcome-logo" aria-hidden="true">🛒</div>
+      <h1 data-t="title"></h1>
+      <p class="welcome-body" data-t="welcomeBody"></p>
+      <button id="create-list" class="primary" type="button" data-t="createList"></button>
+      <div class="welcome-or" data-t="or"></div>
+      <form id="join-form" novalidate>
+        <label for="join-code" data-t="joinLabel"></label>
+        <input id="join-code" class="field" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="ABCDE-23456">
+        <p id="join-error" class="error" role="alert"></p>
+        <button id="join-btn" class="secondary" type="submit" data-t="joinList"></button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+    <header class="hero">
+      <div class="hero-top">
+        <h1 data-t="title"></h1>
+        <div class="hero-actions">
+          <span id="status" class="status" role="status"></span>
+          <button id="share" class="chip-btn" type="button" data-t="share" hidden></button>
+          <button class="chip-btn lang-btn" type="button"></button>
+        </div>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+      <p id="count" class="count"></p>
+    </header>
+
+    <div class="add-wrap">
+      <form id="add-form" class="add" novalidate>
+        <input id="add-name" class="field" type="text" autocomplete="off" enterkeyhint="done">
+        <input id="add-qty" class="field qty-field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" maxlength="5">
+        <button id="add-btn" class="add-btn" type="submit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </form>
+      <p id="add-error" class="error" role="alert"></p>
+    </div>
+
+    <main>
+      <p id="demo-note" class="demo-note" data-t="demoNote" hidden></p>
+      <div id="list"></div>
+      <div id="empty" class="empty" hidden>
+        <div class="empty-icon" aria-hidden="true">🧺</div>
+        <h2 data-t="emptyTitle"></h2>
+        <p data-t="emptyBody"></p>
+      </div>
+      <button id="clear" class="clear" type="button" hidden></button>
+    </main>
+  </div>
+
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+    <form id="sheet-form" method="dialog" novalidate>
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <h2 id="sheet-title" data-t="editItem"></h2>
+      <div class="sheet-fields">
+        <label class="grow"><span data-t="itemName"></span>
+          <input id="sheet-name" class="field" type="text" dir="auto" autocomplete="off">
+        </label>
+        <label class="small"><span data-t="amount"></span>
+          <input id="sheet-qty" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" maxlength="5">
+        </label>
+      </div>
+      <p id="sheet-error" class="error" role="alert"></p>
+      <fieldset>
+        <legend data-t="category"></legend>
+        <div id="sheet-cats" class="cat-chips"></div>
+      </fieldset>
+      <div class="sheet-buttons">
+        <button id="sheet-delete" class="danger" type="button" data-t="delete"></button>
+        <button id="sheet-cancel" class="secondary" type="button" data-t="cancel"></button>
+        <button id="sheet-save" class="primary" type="submit" data-t="save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="share-sheet" class="sheet" aria-labelledby="share-title">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <h2 id="share-title" data-t="shareTitle"></h2>
+    <p class="share-body" data-t="shareBody"></p>
+    <p id="share-code" class="share-code" dir="ltr"></p>
+    <div class="sheet-buttons">
+      <button id="share-copy" class="secondary" type="button" data-t="shareCopy"></button>
+      <button id="share-send" class="primary" type="button" data-t="shareSend"></button>
+    </div>
+    <div class="share-footer">
+      <button id="share-leave" class="danger" type="button" data-t="leaveList"></button>
+      <button id="share-close" class="secondary" type="button" data-t="cancel"></button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-undo" type="button" data-t="undo"></button>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

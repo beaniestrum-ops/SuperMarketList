@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // There is no sign-in. A list is reachable only by someone who knows its code.
+    function isCode(code) {
+      return code.matches('[A-Z2-9]{10}');
+    }
+
+    function isItem(data) {
+      return data.keys().hasOnly(['name', 'qty', 'category', 'checked', 'createdAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && data.qty is string && data.qty.size() <= 5
+        && data.category is string && data.category.size() <= 20
+        && data.checked is bool
+        && data.createdAt is number;
+    }
+
+    match /lists/{code} {
+      allow get: if isCode(code);
+      allow create: if isCode(code)
+        && request.resource.data.keys().hasOnly(['createdAt'])
+        && request.resource.data.createdAt is number;
+
+      match /items/{itemId} {
+        allow read, delete: if isCode(code);
+        allow create, update: if isCode(code) && isItem(request.resource.data);
+      }
+
+      match /learned/{key} {
+        allow read: if isCode(code);
+        allow create, update: if isCode(code)
+          && request.resource.data.keys().hasOnly(['category'])
+          && request.resource.data.category is string
+          && request.resource.data.category.size() <= 20;
+      }
+    }
+
+    // Lets the two phones from before list codes find their list, then closes by itself.
+    match /handoff/current {
+      allow get: if request.time < timestamp.date(2026, 11, 23);
+    }
+  }
+}

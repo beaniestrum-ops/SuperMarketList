@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Intro video source</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+  html, body { margin: 0; background: #1c120a; }
+  canvas { display: block; margin: auto; height: 100vh; }
+  #sheet { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 6px; }
+  #sheet canvas { height: auto; margin: 0; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div id="sheet"></div>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+const VW = 1080, VH = 1920, FPS = 30;
+const T1 = 3.4, T2 = 7.4, T3 = 15.4, END = 18.8, WIPE = 0.55;
+const W = 375, H = 900;
+
+const BROWN = '#4A2C17', BROWN2 = '#6A4326', CREAM = '#FBF1DF', CARD = '#FFF9EE', SAND = '#EFDDBF',
+  LINE = '#E8D5B5', CARAMEL = '#C9762C', CARAMEL_D = '#A65A18', HONEY = '#F0A94E', MUTED = '#86624A';
+const FONT = 'Rubik, Arial, sans-serif';
+const CHECK = new Path2D('M5 12.5l4.5 4.5L19 7.5');
+const PENCIL = new Path2D('M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4');
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, start, dur) => clamp((t - start) / dur);
+const out = (p) => 1 - (1 - p) ** 3;
+const inOut = (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
+const back = (p) => 1 + 2.70158 * (p - 1) ** 3 + 1.70158 * (p - 1) ** 2;
+const lerp = (a, b, p) => a + (b - a) * p;
+
+// Open with ?lang=en for the English cut. Hebrew strings double as the lookup keys.
+const EN = new URLSearchParams(location.search).get('lang') === 'en';
+const ENGLISH = {
+  'כל אחד עם רשימה משלו?': 'Everyone has their own list?',
+  'ושוב קניתם חלב פעמיים?': 'Bought milk twice again?',
+  'רשימה אחת, לשניכם': 'One list, for both of you',
+  'מוסיפים בטלפון אחד, ומופיע מיד בשני': 'Add on one phone, it shows up on the other',
+  'הכול מסודר לפי סוגי מוצרים': 'Everything sorted by product type',
+  'נגיעה אחת, וזה בעגלה': "One tap, and it's in the cart",
+  'אפשר לכתוב גם כמות': 'Add amounts too',
+  'רשימת קניות': 'Grocery list',
+  'הקניות שלכם, ביחד': 'Your shopping, together',
+  'מסונכרן': 'Synced',
+  'מה צריך לקנות?': 'What do we need?',
+  'כמות': 'Qty',
+  'הכול בעגלה': 'All in cart',
+  'ירקות ופירות': 'Produce',
+  'חלב וביצים': 'Dairy and eggs',
+  'בשר ודגים': 'Meat and fish',
+  'לחם ומאפים': 'Bakery',
+  'עגבניות': 'Tomatoes',
+  'מלפפונים': 'Cucumbers',
+  'תפוחי עץ': 'Apples',
+  'אבוקדו': 'Avocado',
+  'חלב': 'Milk',
+  'ביצים': 'Eggs',
+  'גבינה צהובה': 'Cheddar cheese',
+  'חזה עוף': 'Chicken breast',
+  'סלמון': 'Salmon',
+  'פיתות': 'Pita',
+  'לחם': 'Bread',
+  'אורז': 'Rice',
+};
+const tr = (str) => (EN && ENGLISH[str]) || str;
+let mirror = false; // true only while drawing a phone screen in the English cut
+const mx = (x) => (mirror ? W - x : x);
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function fillRR(x, y, w, h, r, color) { rr(mirror ? W - x - w : x, y, w, h, r); ctx.fillStyle = color; ctx.fill(); }
+function strokeRR(x, y, w, h, r, color, lw) { rr(mirror ? W - x - w : x, y, w, h, r); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke(); }
+function font(weight, size) { return `${weight} ${size}px ${FONT}`; }
+function text(str, x, y, f, color, align = 'right') {
+  const flipped = mirror && align !== 'center' ? (align === 'right' ? 'left' : 'right') : align;
+  ctx.font = f; ctx.fillStyle = color; ctx.textAlign = flipped; ctx.fillText(tr(str), mx(x), y);
+}
+function emoji(ch, x, y, size) {
+  ctx.font = `${size}px "Apple Color Emoji", sans-serif`;
+  ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(ch, mx(x), y);
+}
+function shadow(color, blur, dy) { ctx.shadowColor = color; ctx.shadowBlur = blur; ctx.shadowOffsetY = dy; }
+function noShadow() { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+
+function caption(str, y, size, color, p, weight = 700) {
+  if (p <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = clamp(p);
+  ctx.font = font(weight, size);
+  const fit = Math.min(1, 980 / ctx.measureText(tr(str)).width);
+  ctx.translate(VW / 2, y + (1 - out(clamp(p))) * 44);
+  ctx.scale(fit, fit);
+  text(str, 0, 0, font(weight, size), color, 'center');
+  ctx.restore();
+}
+
+const FLOATERS = (() => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const set = ['🍅', '🥕', '🥛', '🥖', '🍗', '🍎', '🧀', '🥒', '🍋', '🥑', '🥚', '🍇'];
+  return Array.from({ length: 16 }, (_, i) => ({
+    ch: set[i % set.length], x: rnd() * VW, y: rnd() * 2300, size: 64 + rnd() * 70,
+    speed: 45 + rnd() * 60, phase: rnd() * 6.28, spin: (rnd() - 0.5) * 0.7,
+  }));
+})();
+
+function floaters(t, alpha, speedScale = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  FLOATERS.forEach((f) => {
+    const y = ((f.y + t * f.speed * speedScale) % 2300) - 180;
+    const x = f.x + Math.sin(t * 0.8 + f.phase) * 36;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(f.phase + t * f.spin);
+    emoji(f.ch, 0, 0, f.size);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+function creamBackground(t) {
+  ctx.fillStyle = CREAM; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = SAND;
+  [[150, 180, 240, 0.9], [980, 620, 300, 1.3], [90, 1500, 280, 0.7], [1000, 1760, 230, 1.1]].forEach(([x, y, r, s]) => {
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.arc(x + Math.sin(t * s) * 26, y + Math.cos(t * s * 0.8) * 26, r, 0, 7);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- The phone and the app screen ---------- */
+
+function phone(x, y, s, draw) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  shadow('rgba(50,28,12,.38)', 60, 26);
+  fillRR(0, 0, W + 20, H + 20, 58, '#2B190D');
+  noShadow();
+  ctx.translate(10, 10);
+  ctx.save();
+  rr(0, 0, W, H, 48);
+  ctx.clip();
+  mirror = EN;
+  draw();
+  mirror = false;
+  ctx.restore();
+  ctx.restore();
+}
+
+const leftLabel = (n) => {
+  if (n === 0) return 'הכול בעגלה';
+  if (EN) return `${n} left`;
+  return n === 1 ? 'נשאר 1' : `נשארו ${n}`;
+};
+const countLabel = (done, total) => (EN ? `${done} of ${total} in the cart` : `${done} מתוך ${total} בעגלה`);
+
+function row(item, y, height, layout) {
+  const mid = y + height / 2;
+  layout[item.n] = mid;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(14, y, 347, height); ctx.clip();
+  ctx.globalAlpha = clamp(height / 54);
+  const c = item.c || 0;
+  ctx.fillStyle = c > 0.5 ? '#F7EBD5' : CARD;
+  ctx.fillRect(14, y, 347, height);
+  if (item.glow) {
+    ctx.fillStyle = `rgba(240,169,78,${item.glow * 0.55})`;
+    ctx.fillRect(14, y, 347, height);
+  }
+  ctx.fillStyle = LINE; ctx.fillRect(14, y, 347, 1);
+
+  const pop = c > 0 ? 1 + Math.sin(Math.min(1, c) * Math.PI) * 0.28 : 1;
+  ctx.save();
+  ctx.translate(mx(333), mid);
+  ctx.scale(pop, pop);
+  ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7);
+  if (c > 0) { ctx.fillStyle = `rgba(166,90,24,${clamp(c * 2)})`; ctx.fill(); }
+  ctx.strokeStyle = c > 0.5 ? CARAMEL_D : CARAMEL; ctx.lineWidth = 2.5; ctx.stroke();
+  if (c > 0) {
+    ctx.translate(-9.5, -10); ctx.scale(0.8, 0.8);
+    ctx.strokeStyle = CARD; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha *= clamp(c * 2);
+    ctx.stroke(CHECK);
+  }
+  ctx.restore();
+
+  const f = font(400, 18);
+  text(item.n, 307, mid + 1, f, c > 0.5 ? MUTED : BROWN);
+  if (c > 0) {
+    ctx.font = f;
+    const w = ctx.measureText(tr(item.n)).width * clamp(c * 1.4);
+    ctx.fillStyle = MUTED; ctx.fillRect(mirror ? W - 307 : 307 - w, mid, w, 1.6);
+  }
+
+  fillRR(62, mid - 18, 50, 36, 10, c > 0.5 ? '#F7EBD5' : CREAM);
+  if (item.qHi) strokeRR(62, mid - 18, 50, 36, 10, CARAMEL, 1.5 + item.qHi * 2);
+  else strokeRR(62, mid - 18, 50, 36, 10, LINE, 1.5);
+  if (item.q) text(item.q, 87, mid + 1, font(500, 16), c > 0.5 ? MUTED : BROWN, 'center');
+  else text('כמות', 87, mid + 1, font(400, 12), MUTED, 'center');
+
+  ctx.save();
+  ctx.translate(mirror ? W - 47 : 28, mid - 9.5); ctx.scale(0.8, 0.8);
+  ctx.strokeStyle = MUTED; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.stroke(PENCIL);
+  ctx.restore();
+  ctx.restore();
+}
+
+function group(g, y, layout) {
+  const rows = g.items.map((item) => 54 * (item.h === undefined ? 1 : item.h));
+  const height = 38 + rows.reduce((a, b) => a + b, 0);
+  const a = g.a === undefined ? 1 : g.a;
+  if (a > 0) {
+    ctx.save();
+    ctx.globalAlpha = clamp(a * 1.6);
+    ctx.translate(0, (1 - back(a)) * 44);
+    ctx.save();
+    rr(14, y, 347, height, 16); ctx.clip();
+    ctx.fillStyle = CARD; ctx.fillRect(14, y, 347, height);
+    ctx.fillStyle = g.tint; ctx.fillRect(14, y, 347, 38);
+    emoji(g.emoji, 336, y + 20, 20);
+    text(g.name, 318, y + 20, font(500, 16), g.ink);
+    const remaining = g.items.filter((item) => (item.c || 0) < 0.5 && (item.h === undefined || item.h > 0.5)).length;
+    text(leftLabel(remaining), 28, y + 20, font(400, 13), g.ink, 'left');
+    let rowY = y + 38;
+    g.items.forEach((item, i) => { row(item, rowY, rows[i], layout); rowY += rows[i]; });
+    ctx.restore();
+    strokeRR(14, y, 347, height, 16, LINE, 1);
+    ctx.restore();
+  } else {
+    let rowY = y + 38;
+    g.items.forEach((item, i) => { layout[item.n] = rowY + rows[i] / 2; rowY += rows[i]; });
+  }
+  return height + 12;
+}
+
+function screen(state, layout) {
+  ctx.fillStyle = CREAM; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = BROWN;
+  ctx.beginPath(); ctx.roundRect(0, -30, W, 176, 26); ctx.fill();
+  text('רשימת קניות', W - 18, 62, font(700, 25), CREAM);
+  text('מסונכרן', 18, 62, font(400, 13), '#F4CE9B', 'left');
+  fillRR(18, 88, W - 36, 10, 5, BROWN2);
+  const barW = (W - 36) * state.progress;
+  if (barW > 1) fillRR(W - 18 - barW, 88, barW, 10, 5, HONEY);
+  text(state.count, W - 18, 118, font(400, 14), '#F4DFC0');
+
+  const typing = state.typed;
+  fillRR(88, 160, W - 102, 48, 14, CARD);
+  strokeRR(88, 160, W - 102, 48, 14, typing ? CARAMEL : LINE, 1.5);
+  if (typing) text(typing, W - 28, 185, font(400, 17), BROWN);
+  else text('מה צריך לקנות?', W - 28, 185, font(400, 17), MUTED);
+  fillRR(14, 160, 66, 48, 14, CARAMEL_D);
+  ctx.save();
+  ctx.translate(mx(47), 184);
+  const press = state.press || 0;
+  ctx.scale(1 - press * 0.15, 1 - press * 0.15);
+  ctx.strokeStyle = CARD; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.moveTo(0, -9); ctx.lineTo(0, 9); ctx.stroke();
+  ctx.restore();
+
+  let y = 226;
+  state.groups.forEach((g) => { y += group(g, y, layout); });
+}
+
+const G = {
+  produce: { emoji: '🥕', name: 'ירקות ופירות', tint: '#E2E5B2', ink: '#47521C' },
+  dairy: { emoji: '🥛', name: 'חלב וביצים', tint: '#FBE5A0', ink: '#624707' },
+  meat: { emoji: '🍗', name: 'בשר ודגים', tint: '#F5C6AF', ink: '#742A12' },
+  bakery: { emoji: '🥖', name: 'לחם ומאפים', tint: '#F2CF9B', ink: '#683D0D' },
+};
+
+/* ---------- Scene 1: the problem ---------- */
+
+function note(cx, cy, angle, p, lines, circle) {
+  if (p <= 0) return;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  const s = back(clamp(p));
+  ctx.scale(s, s);
+  shadow('rgba(0,0,0,.4)', 40, 18);
+  fillRR(-215, -290, 430, 580, 18, CARD);
+  noShadow();
+  ctx.fillStyle = 'rgba(240,169,78,.65)';
+  ctx.fillRect(-70, -310, 140, 44);
+  lines.forEach((line, i) => {
+    const y = -150 + i * 130;
+    ctx.fillStyle = LINE; ctx.fillRect(-165, y + 52, 330, 3);
+    text(line, EN ? -165 : 165, y, font(500, 70), BROWN, EN ? 'left' : 'right');
+  });
+  if (circle > 0) {
+    ctx.beginPath();
+    ctx.ellipse(EN ? -85 : 70, -150, 135, 66, -0.05, -1.4, -1.4 + 6.5 * circle);
+    ctx.strokeStyle = '#C8452A'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function sceneProblem(t) {
+  ctx.fillStyle = BROWN; ctx.fillRect(0, 0, VW, VH);
+  floaters(t, 0.16);
+  caption('כל אחד עם רשימה משלו?', 400, 96, CREAM, prog(t, 0.25, 0.5));
+  caption('ושוב קניתם חלב פעמיים?', 545, 76, HONEY, prog(t, 1.45, 0.5));
+  const merge = inOut(prog(t, 2.7, 0.7));
+  const circle = out(prog(t, 1.75, 0.6));
+  note(lerp(285, 470, merge), 1200, -0.1, prog(t, 0.45, 0.5), ['חלב', 'לחם', 'ביצים'], circle);
+  note(lerp(795, 610, merge), 1230, 0.09, prog(t, 0.85, 0.5), ['חלב', 'עגבניות', 'אורז'], circle);
+}
+
+/* ---------- Scene 2: one list, two phones ---------- */
+
+const TYPE_WORD = EN ? 'Avocado' : 'אבוקדו';
+const SYNC_S = 1.2;
+const LEFT_X = 34, RIGHT_X = 572, SYNC_Y = 560;
+
+function syncState(t, isSender) {
+  const addAt = isSender ? 5.4 : 6.1;
+  const h = out(prog(t, addAt, 0.3));
+  const glow = isSender ? 0 : clamp(1 - (t - 6.2) / 1.0) * (t > 6.05 ? 1 : 0);
+  const typedCount = Math.floor(prog(t, 4.25, 0.8) * TYPE_WORD.length + 0.001);
+  return {
+    progress: 0, count: countLabel(0, h > 0.5 ? 9 : 8),
+    typed: isSender && t >= 4.25 && t < 5.4 ? TYPE_WORD.slice(0, typedCount) : '',
+    press: isSender ? Math.sin(prog(t, 5.25, 0.25) * Math.PI) : 0,
+    groups: [
+      { ...G.produce, items: [{ n: 'עגבניות', q: '6' }, { n: 'מלפפונים', q: '4' }, { n: 'אבוקדו', q: '2', h, glow }] },
+      { ...G.dairy, items: [{ n: 'חלב', q: '2' }, { n: 'ביצים', q: '' }, { n: 'גבינה צהובה', q: '' }] },
+      { ...G.meat, items: [{ n: 'חזה עוף', q: '1.5' }, { n: 'סלמון', q: '' }] },
+      { ...G.bakery, items: [{ n: 'פיתות', q: '10' }] },
+    ],
+  };
+}
+
+function sceneSync(t) {
+  creamBackground(t);
+  caption('רשימה אחת, לשניכם', 230, 112, BROWN, prog(t, T1 + 0.3, 0.5));
+  caption('מוסיפים בטלפון אחד, ומופיע מיד בשני', 365, 58, CARAMEL_D, prog(t, T1 + 0.7, 0.5), 500);
+  const enter = out(prog(t, T1 + 0.05, 0.7));
+  const y = lerp(VH + 80, SYNC_Y, enter);
+  const layoutL = {}, layoutR = {};
+  phone(LEFT_X, y, SYNC_S, () => screen(syncState(t, false), layoutL));
+  phone(RIGHT_X, y, SYNC_S, () => screen(syncState(t, true), layoutR));
+
+  const p = prog(t, 5.45, 0.65);
+  if (p > 0 && p < 1 && layoutR['אבוקדו']) {
+    const ay = y + SYNC_S * (10 + layoutR['אבוקדו']);
+    const by = y + SYNC_S * (10 + layoutL['אבוקדו']);
+    const ax = RIGHT_X + SYNC_S * 200, bx = LEFT_X + SYNC_S * 200;
+    const cx = (ax + bx) / 2, cy = Math.min(ay, by) - 460;
+    const e = inOut(p);
+    const at = (k) => [
+      (1 - k) ** 2 * ax + 2 * (1 - k) * k * cx + k ** 2 * bx,
+      (1 - k) ** 2 * ay + 2 * (1 - k) * k * cy + k ** 2 * by,
+    ];
+    for (let k = Math.max(0, e - 0.5); k < e; k += 0.035) {
+      const [dx, dy] = at(k);
+      ctx.beginPath(); ctx.arc(dx, dy, 10, 0, 7);
+      ctx.fillStyle = `rgba(201,118,44,${(k - (e - 0.5)) * 1.7})`;
+      ctx.fill();
+    }
+    const [hx, hy] = at(e);
+    shadow('rgba(50,28,12,.4)', 26, 10);
+    ctx.beginPath(); ctx.arc(hx, hy, 72, 0, 7); ctx.fillStyle = CARAMEL_D; ctx.fill();
+    noShadow();
+    emoji('🥑', hx, hy + 5, 76);
+  }
+}
+
+/* ---------- Scene 3: sorted, checked, amounts ---------- */
+
+const MAIN_S = 2.05;
+const MAIN_X = (VW - (W + 20) * MAIN_S) / 2;
+const MAIN_Y = 345;
+const TAPS = [
+  { at: 11.95, n: 'תפוחי עץ', x: 230 },
+  { at: 12.7, n: 'ביצים', x: 230 },
+  { at: 13.45, n: 'חזה עוף', x: 230 },
+  { at: 14.35, n: 'גבינה צהובה', x: 87 },
+];
+
+function mainState(t) {
+  const groupAt = (i) => prog(t, T2 + 0.75 + i * 0.4, 0.55);
+  const check = (i) => prog(t, TAPS[i].at, 0.32);
+  const done = [0, 1, 2].filter((i) => check(i) > 0.5).length;
+  return {
+    progress: out(prog(t, TAPS[0].at, 0.4)) / 7 + out(prog(t, TAPS[1].at, 0.4)) / 7 + out(prog(t, TAPS[2].at, 0.4)) / 7,
+    count: countLabel(done, 7),
+    groups: [
+      { ...G.produce, a: groupAt(0), items: [{ n: 'עגבניות', q: '6' }, { n: 'מלפפונים', q: '4' }, { n: 'תפוחי עץ', q: '', c: check(0) }] },
+      { ...G.dairy, a: groupAt(1), items: [
+        { n: 'חלב', q: '2' },
+        { n: 'גבינה צהובה', q: t > 14.8 ? '2' : '', qHi: prog(t, 14.4, 0.2) * clamp((15.35 - t) * 3) },
+        { n: 'ביצים', q: '', c: check(1) },
+      ] },
+      { ...G.meat, a: groupAt(2), items: [{ n: 'חזה עוף', q: '1.5', c: check(2) }] },
+      { ...G.bakery, a: groupAt(3), items: [{ n: 'פיתות', q: '10' }] },
+    ],
+  };
+}
+
+function finger(t, layout) {
+  const a = prog(t, 11.35, 0.25) * clamp((14.8 - t) * 6);
+  if (a <= 0) return;
+  const point = (tap) => [MAIN_X + MAIN_S * (10 + (EN ? W - tap.x : tap.x)), MAIN_Y + MAIN_S * (10 + layout[tap.n])];
+  let [x, y] = point(TAPS[0]);
+  TAPS.forEach((tap, i) => {
+    if (i === 0) return;
+    const p = inOut(prog(t, tap.at - 0.42, 0.38));
+    const [tx, ty] = point(tap);
+    if (p > 0) { x = lerp(x, tx, p); y = lerp(y, ty, p); }
+  });
+  let press = 0;
+  TAPS.forEach((tap) => {
+    press = Math.max(press, Math.sin(prog(t, tap.at - 0.08, 0.24) * Math.PI));
+    const ripple = prog(t, tap.at, 0.5);
+    if (ripple > 0 && ripple < 1) {
+      const [rx, ry] = point(tap);
+      ctx.beginPath(); ctx.arc(rx, ry, 40 + ripple * 90, 0, 7);
+      ctx.strokeStyle = `rgba(166,90,24,${(1 - ripple) * 0.7})`;
+      ctx.lineWidth = 8; ctx.stroke();
+    }
+  });
+  ctx.save();
+  ctx.globalAlpha = a;
+  shadow('rgba(50,28,12,.35)', 22, 8);
+  ctx.beginPath(); ctx.arc(x, y, 50 - press * 11, 0, 7);
+  ctx.fillStyle = 'rgba(74,44,23,.42)'; ctx.fill();
+  noShadow();
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,249,238,.95)'; ctx.stroke();
+  ctx.restore();
+}
+
+function sceneMain(t) {
+  creamBackground(t);
+  const fade = (start, end) => Math.min(prog(t, start, 0.4), clamp((end - t) / 0.2));
+  caption('הכול מסודר לפי סוגי מוצרים', 185, 88, BROWN, fade(T2 + 0.3, 11.4));
+  caption('נגיעה אחת, וזה בעגלה', 185, 96, BROWN, fade(11.45, 14.0));
+  caption('אפשר לכתוב גם כמות', 185, 96, BROWN, fade(14.05, 16));
+  const y = lerp(VH + 80, MAIN_Y, out(prog(t, T2 + 0.1, 0.7)));
+  const layout = {};
+  phone(MAIN_X, y, MAIN_S, () => screen(mainState(t), layout));
+  finger(t, layout);
+}
+
+/* ---------- Scene 4: logo ---------- */
+
+function sceneOutro(t) {
+  ctx.fillStyle = BROWN; ctx.fillRect(0, 0, VW, VH);
+  floaters(t, 0.3, 1.8);
+  const pop = back(prog(t, T3 + 0.35, 0.55));
+  if (pop > 0) {
+    ctx.save();
+    ctx.translate(VW / 2, 760);
+    ctx.scale(pop, pop);
+    shadow('rgba(0,0,0,.4)', 50, 22);
+    fillRR(-190, -190, 380, 380, 86, BROWN2);
+    noShadow();
+    ctx.beginPath(); ctx.arc(0, 0, 130, 0, 7); ctx.fillStyle = CREAM; ctx.fill();
+    const draw = prog(t, T3 + 0.75, 0.4);
+    if (draw > 0) {
+      ctx.beginPath();
+      ctx.moveTo(-68, 6);
+      const mid = clamp(draw / 0.35);
+      ctx.lineTo(lerp(-68, -18, mid), lerp(6, 56, mid));
+      if (draw > 0.35) {
+        const end = (draw - 0.35) / 0.65;
+        ctx.lineTo(lerp(-18, 76, end), lerp(56, -48, end));
+      }
+      ctx.strokeStyle = CARAMEL; ctx.lineWidth = 36; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  caption('רשימת קניות', 1110, 150, CREAM, prog(t, T3 + 1.05, 0.5));
+  caption('הקניות שלכם, ביחד', 1260, 76, HONEY, prog(t, T3 + 1.45, 0.5), 500);
+}
+
+/* ---------- Timeline ---------- */
+
+const SCENES = [[0, sceneProblem], [T1, sceneSync], [T2, sceneMain], [T3, sceneOutro]];
+
+function drawAt(t) {
+  ctx.direction = EN ? 'ltr' : 'rtl';
+  ctx.textBaseline = 'middle';
+  let index = 0;
+  SCENES.forEach(([start], i) => { if (t >= start) index = i; });
+  const [start, draw] = SCENES[index];
+  const wipe = index > 0 ? prog(t, start, WIPE) : 1;
+  if (wipe < 1) {
+    SCENES[index - 1][1](t);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(VW / 2, VH / 2, inOut(wipe) * 1150, 0, 7);
+    ctx.clip();
+    draw(t);
+    ctx.restore();
+  } else {
+    draw(t);
+  }
+}
+
+window.ready = Promise.all([400, 500, 700].map((w) => document.fonts.load(`${w} 40px Rubik`, 'אבגAbc123'))).then(() => { drawAt(0); return true; });
+window.drawAt = drawAt;
+
+window.sheet = (times, width = 180) => {
+  c.style.display = 'none';
+  const out = document.getElementById('sheet');
+  out.replaceChildren(...times.map((t) => {
+    drawAt(t);
+    const thumb = document.createElement('canvas');
+    thumb.width = width; thumb.height = Math.round(width * VH / VW);
+    thumb.getContext('2d').drawImage(c, 0, 0, thumb.width, thumb.height);
+    return thumb;
+  }));
+};
+
+window.renderProgress = { done: 0, total: Math.round(END * FPS), error: null };
+window.renderFrames = async () => {
+  try {
+    for (let i = 0; i < window.renderProgress.total; i += 1) {
+      drawAt(i / FPS);
+      const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.95));
+      const res = await fetch(`/frame/${String(i).padStart(5, '0')}`, { method: 'POST', body: blob });
+      if (!res.ok) throw new Error(`frame ${i}: ${res.status}`);
+      window.renderProgress.done = i + 1;
+    }
+  } catch (error) {
+    window.renderProgress.error = String(error);
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# Keys and passwords
+firebase-config.js
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.*
+credentials*.json
+service-account*.json
+*-adminsdk-*.json
+
+# Personal data, financial exports, and reports
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.tsv
+*.ofx
+*.qfx
+*.pdf
+reports/
+report/
+*report*.html
+*report*.txt
+exports/
+household_code.txt
+
+# Local tools and system files
+.DS_Store
+.claude/
+.firebase/
+firebase-debug*.log
+firestore-debug*.log
+*.log
+
+# Exact copy of promo/grocery-list-intro.mp4
+preview.mp4
