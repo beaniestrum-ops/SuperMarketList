@@ -37,3 +37,6 @@ firestore-debug*.log
 
 # Exact copy of promo/grocery-list-intro.mp4
 preview.mp4
+
+# Logo drafts, kept on this Mac only
+life-logo/

@@ -10,6 +10,7 @@
       "firebase-config.example.js",
       "README.md",
       "promo/**",
+      "life-logo/**",
       "**/.*",
       "**/.*/**"
     ],
