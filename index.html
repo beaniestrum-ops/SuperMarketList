@@ -117,10 +117,28 @@
       <button id="share-copy" class="secondary" type="button" data-t="shareCopy"></button>
       <button id="share-send" class="primary" type="button" data-t="shareSend"></button>
     </div>
+    <div class="city-line">
+      <span id="city-current"></span>
+      <button id="city-change" class="link-btn" type="button" data-t="cityChange"></button>
+    </div>
     <div class="share-footer">
       <button id="share-leave" class="danger" type="button" data-t="leaveList"></button>
       <button id="share-close" class="secondary" type="button" data-t="cancel"></button>
     </div>
+  </dialog>
+
+  <dialog id="city-sheet" class="sheet" aria-labelledby="city-title">
+    <form id="city-form" method="dialog" novalidate>
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <h2 id="city-title" data-t="cityTitle"></h2>
+      <p class="share-body" data-t="cityBody"></p>
+      <input id="city-input" class="field city-field" type="text" dir="rtl" autocomplete="address-level2" enterkeyhint="go" maxlength="40" aria-labelledby="city-title">
+      <p id="city-error" class="error" role="alert"></p>
+      <div class="sheet-buttons">
+        <button id="city-cancel" class="secondary" type="button" data-t="cancel"></button>
+        <button id="city-save" class="primary" type="submit"></button>
+      </div>
+    </form>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden>

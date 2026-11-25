@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="A lemon whose face is drawn from a shopping list: one empty checkbox, one ticked checkbox, and a crossed-out line that curves into a grin">
+  <g transform="translate(0 44) rotate(-8 512 540)">
+    <path d="M505 238C520 150 600 92 706 108C694 192 612 256 505 238Z" fill="#46B562" stroke="#2E1440" stroke-width="22" stroke-linejoin="round"/>
+    <path d="M92 540C118 505 150 500 176 478C230 300 380 225 520 225C665 225 800 305 850 475C878 498 912 505 936 540C912 578 878 585 850 606C800 775 665 850 520 850C380 850 230 780 176 604C150 582 118 576 92 540Z" fill="#FFD21F" stroke="#2E1440" stroke-width="26" stroke-linejoin="round"/>
+    <g fill="none" stroke="#2E1440" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M302 402C348 396 396 398 446 404C452 448 450 494 444 538C398 544 350 542 306 536C298 492 298 446 302 402Z"/>
+      <path d="M584 404C630 398 672 398 718 402C724 448 722 494 716 536C672 542 628 542 586 538C578 492 578 448 584 404Z"/>
+      <path d="M316 684C410 702 508 712 596 702C662 694 708 656 744 592"/>
+    </g>
+    <path d="M628 468C640 484 652 500 664 522C702 448 748 382 808 324" fill="none" stroke="#F0386B" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

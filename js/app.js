@@ -10,8 +10,11 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 10;
 // Only phones that ran the app before lists had codes still have these caches.
 const EARLIER_CACHES = ['grocery-v1', 'grocery-v2'];
+const CITY_KEY = 'grocery.city';
+const HEBREW = /[\u0590-\u05FF]/;
 
 const CHECK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const PRICE_ICON = '<span aria-hidden="true">₪</span>';
 const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
 
 let service = null;
@@ -27,6 +30,7 @@ let editingId = null;
 let editingCategory = null;
 let toastTimer = null;
 let undoAction = null;
+let pendingCompare = null;
 
 function uid() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
@@ -100,13 +104,19 @@ function renderRow(item) {
   qty.placeholder = t('amount');
   qty.setAttribute('aria-label', t('amountOf', item.name));
 
+  const compare = el('button', 'more compare');
+  compare.type = 'button';
+  compare.dataset.action = 'compare';
+  compare.setAttribute('aria-label', t('compare', item.name));
+  compare.innerHTML = PRICE_ICON;
+
   const more = el('button', 'more');
   more.type = 'button';
   more.dataset.action = 'edit';
   more.setAttribute('aria-label', t('edit', item.name));
   more.innerHTML = EDIT_ICON;
 
-  row.append(toggle, qty, more);
+  row.append(toggle, qty, compare, more);
   return row;
 }
 
@@ -318,6 +328,68 @@ function deleteFromSheet() {
   showToast(t('deleted', item.name), () => save(backend.restore([item])));
 }
 
+/* ---------- Price comparison ---------- */
+
+function readCity() {
+  try { return localStorage.getItem(CITY_KEY) || ''; } catch { return ''; }
+}
+
+function saveCity(city) {
+  try { localStorage.setItem(CITY_KEY, city); } catch { /* asked again next time */ }
+}
+
+// CHP's shareable results link: city / street id / city id / product / barcode. Zeros let CHP pick.
+function compareUrl(city, name) {
+  const part = (text) => encodeURIComponent(text.replace(/\//g, ' ').trim());
+  return `https://chp.co.il/${part(city)}/0/0/${part(name)}/0`;
+}
+
+function openCompare(city, name) {
+  window.open(compareUrl(city, name), '_blank', 'noopener');
+}
+
+function compareItem(id) {
+  const item = items.find((x) => x.id === id);
+  if (!item) return;
+  if (!HEBREW.test(item.name)) {
+    showToast(t('compareHebrewOnly'));
+    return;
+  }
+  const city = readCity();
+  if (city) openCompare(city, item.name);
+  else openCitySheet(item.name);
+}
+
+function openCitySheet(itemName) {
+  pendingCompare = itemName;
+  $('city-input').value = readCity();
+  $('city-input').placeholder = t('cityPlaceholder');
+  $('city-error').textContent = '';
+  $('city-save').textContent = itemName ? t('cityCompare') : t('citySave');
+  $('city-sheet').showModal();
+}
+
+function saveCityFromSheet() {
+  const city = $('city-input').value.replace(/\s+/g, ' ').trim();
+  if (!city) {
+    $('city-error').textContent = t('cityEmpty');
+    return;
+  }
+  if (!HEBREW.test(city)) {
+    $('city-error').textContent = t('cityHebrew');
+    return;
+  }
+  saveCity(city);
+  $('city-sheet').close();
+  if (pendingCompare) openCompare(city, pendingCompare);
+  pendingCompare = null;
+}
+
+function renderCityLine() {
+  const city = readCity();
+  $('city-current').textContent = city ? t('cityLine', city) : t('cityNone');
+}
+
 /* ---------- Wiring ---------- */
 
 function bindEvents() {
@@ -335,6 +407,7 @@ function bindEvents() {
     if (!button) return;
     const { id } = button.closest('.row').dataset;
     if (button.dataset.action === 'toggle') toggleItem(id);
+    else if (button.dataset.action === 'compare') compareItem(id);
     else openSheet(id);
   });
   $('list').addEventListener('change', (event) => {
@@ -370,6 +443,19 @@ function bindEvents() {
   $('share-leave').addEventListener('click', leaveList);
   $('share-sheet').addEventListener('click', (event) => {
     if (event.target === $('share-sheet')) $('share-sheet').close();
+  });
+  $('city-change').addEventListener('click', () => {
+    $('share-sheet').close();
+    openCitySheet(null);
+  });
+  $('city-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveCityFromSheet();
+  });
+  $('city-input').addEventListener('input', () => { $('city-error').textContent = ''; });
+  $('city-cancel').addEventListener('click', () => $('city-sheet').close());
+  $('city-sheet').addEventListener('click', (event) => {
+    if (event.target === $('city-sheet')) $('city-sheet').close();
   });
   $('toast-undo').addEventListener('click', () => {
     if (undoAction) undoAction();
@@ -514,6 +600,7 @@ function leaveList() {
 function openShare() {
   $('share-code').textContent = formatCode(listCode);
   $('share-send').hidden = !navigator.share;
+  renderCityLine();
   $('share-sheet').showModal();
 }
 

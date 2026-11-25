@@ -294,3 +294,16 @@ legend { padding: 0; }
 @media (min-width: 560px) {
   #app { max-width: 520px; margin: 0 auto; }
 }
+
+/* Price comparison */
+.row .compare { width: 36px; color: var(--caramel-dark); font-size: 20px; font-weight: 500; }
+.city-field { width: 100%; margin: 12px 0 0; }
+.city-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 12px; padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 14px; color: var(--brown-soft);
+}
+.link-btn { flex: none; min-height: 36px; padding: 0 6px; color: var(--caramel-dark); font-weight: 500; text-decoration: underline; }
