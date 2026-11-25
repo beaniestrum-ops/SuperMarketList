@@ -51,9 +51,5 @@ export function createFirebaseService(config) {
     openList,
     createList: (code) => setDoc(doc(db, 'lists', code), { createdAt: Date.now() }),
     listExists: async (code) => (await getDocFromServer(doc(db, 'lists', code))).exists(),
-    readHandoff: async () => {
-      const snap = await getDocFromServer(doc(db, 'handoff', 'current'));
-      return snap.exists() ? snap.data().code : null;
-    },
   };
 }

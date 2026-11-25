@@ -8,8 +8,6 @@ const IS_PREVIEW = location.pathname.startsWith('/preview');
 const CODE_KEY = 'grocery.listCode';
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 10;
-// Only phones that ran the app before lists had codes still have these caches.
-const EARLIER_CACHES = ['grocery-v1', 'grocery-v2'];
 const CITY_KEY = 'grocery.city';
 const HEBREW = /[\u0590-\u05FF]/;
 
@@ -620,14 +618,6 @@ function sendCode() {
     .catch(() => { /* closing the share menu is not an error */ });
 }
 
-async function hasEarlierInstall() {
-  try {
-    return (await Promise.all(EARLIER_CACHES.map((name) => caches.has(name)))).some(Boolean);
-  } catch {
-    return false;
-  }
-}
-
 function registerWorker() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
 }
@@ -645,15 +635,10 @@ async function main() {
   const { createFirebaseService } = await import('./backend-firebase.js');
   service = createFirebaseService(firebaseConfig);
 
-  let code = readSavedCode();
-  const earlierInstall = !code && await hasEarlierInstall();
-  if (earlierInstall) code = await withTimeout(service.readHandoff(), 6000).catch(() => null);
-
+  const code = readSavedCode();
   if (code) openList(code);
   else showWelcome();
-
-  // Registering replaces the earlier caches, so a phone that couldn't pick up its list yet keeps them.
-  if (!earlierInstall || code) registerWorker();
+  registerWorker();
 }
 
 main().catch((error) => {

@@ -34,10 +34,5 @@ service cloud.firestore {
           && request.resource.data.category.size() <= 20;
       }
     }
-
-    // Lets the two phones from before list codes find their list, then closes by itself.
-    match /handoff/current {
-      allow get: if request.time < timestamp.date(2026, 11, 23);
-    }
   }
 }
